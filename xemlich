@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lịch Vạn Niên - Cho Bà Nội</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f0f4f1;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        /* Tối ưu lưới lịch 7 cột cho màn hình nhỏ */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+        /* Hiệu ứng chạm nút rõ ràng cho người lớn tuổi */
+        .btn-press:active {
+            transform: scale(0.96);
+            filter: brightness(0.92);
+        }
+        /* Nền Mùng 1 và Rằm */
+        .bg-mung1-ram {
+            background-color: #fff8e1;
+        }
+        /* Nền Hôm nay */
+        .bg-today {
+            background-color: #ffe8cc !important;
+            border: 2.5px solid #d97706 !important;
+        }
+        /* Viền ngày đang được chọn */
+        .day-selected {
+            box-shadow: inset 0 0 0 3px #15803d;
+            z-index: 10;
+        }
+        /* Ẩn thanh cuộn nhưng vẫn cuộn mượt */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-900 min-h-screen flex flex-col pb-24 sm:pb-8">
+
+    <!-- Thanh tiêu đề xanh lá đậm -->
+    <header class="bg-[#2e7d32] text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-lg mx-auto px-3 py-3 flex items-center justify-center gap-2">
+            <span class="text-2xl" role="img" aria-label="calendar">📅</span>
+            <h1 class="text-lg sm:text-xl font-black tracking-wide uppercase">Lịch Vạn Niên - Cho Bà Nội</h1>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="max-w-lg w-full mx-auto px-2 sm:px-3 pt-3 flex-1 flex flex-col gap-3">
+
+        <!-- Thẻ tóm tắt ngày đang chọn -->
+        <section id="detail-card" class="bg-white rounded-2xl shadow-md border border-green-200 overflow-hidden">
+            <!-- Nhãn ngày lễ nếu có -->
+            <div id="detail-holiday-banner" class="hidden bg-red-600 text-white text-center font-bold py-1.5 px-3 text-sm sm:text-base">
+                🎉 <span id="detail-holiday-text"></span>
+            </div>
+
+            <div class="grid grid-cols-2 divide-x divide-gray-200 py-3 px-2">
+                <!-- Cột Dương Lịch -->
+                <div class="flex flex-col items-center justify-center text-center px-1">
+                    <span class="text-[#2e7d32] font-bold text-base sm:text-lg">Dương Lịch</span>
+                    <div id="detail-solar-day" class="text-5xl sm:text-6xl font-black text-[#2e7d32] leading-none my-1">20</div>
+                    <div id="detail-solar-month-year" class="text-sm sm:text-base font-bold text-gray-800">Tháng 12 năm 2026</div>
+                    <div id="detail-weekday" class="text-sm sm:text-base font-semibold text-red-700 mt-0.5">(Chủ Nhật)</div>
+                </div>
+
+                <!-- Cột Âm Lịch -->
+                <div class="flex flex-col items-center justify-center text-center px-1">
+                    <span id="detail-lunar-label" class="text-red-800 font-bold text-base sm:text-lg">Âm Lịch</span>
+                    <div id="detail-lunar-day" class="text-5xl sm:text-6xl font-black text-slate-900 leading-none my-1">12</div>
+                    <div id="detail-lunar-month-year" class="text-sm sm:text-base font-bold text-gray-800">Tháng 11 năm Bính Ngọ</div>
+                    <div id="detail-can-chi-day" class="text-xs sm:text-sm font-medium text-gray-700 mt-0.5">Ngày Mậu Thìn - Tháng Canh Tý</div>
+                </div>
+            </div>
+
+            <!-- Thông tin Ngày Hoàng đạo / Giờ tốt -->
+            <div class="bg-green-50 border-t border-green-100 px-3 py-2.5 text-sm sm:text-base">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="font-bold text-gray-800">
+                        Đánh giá: 
+                        <span id="detail-day-type" class="inline-flex items-center gap-1 font-bold text-[#2e7d32]">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#2e7d32] inline-block"></span> Ngày Hoàng đạo (Tốt)
+                        </span>
+                    </span>
+                </div>
+                <div class="text-gray-800 leading-snug">
+                    <span class="font-bold text-green-900">Giờ tốt (Hoàng đạo):</span>
+                    <span id="detail-good-hours" class="font-medium">Dần (3h-5h), Thìn (7h-9h), Tỵ (9h-11h), Thân (15h-17h)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bảng Lịch Cả Tháng -->
+        <section class="bg-white rounded-2xl shadow-md border border-gray-200 overflow-hidden">
+            <!-- Header Lịch Tháng -->
+            <div class="bg-[#2e7d32] text-white px-2 py-2.5 flex items-center justify-between gap-1">
+                <button id="btn-prev-top" aria-label="Tháng trước" class="btn-press bg-white/20 hover:bg-white/30 text-white rounded-xl w-11 h-11 flex items-center justify-center shrink-0 border border-white/30">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+
+                <!-- Dropdown chọn nhanh Tháng / Năm -->
+                <div class="flex items-center gap-1.5 flex-wrap justify-center">
+                    <select id="select-month" aria-label="Chọn tháng" class="bg-white text-[#1b5e20] font-black text-base sm:text-lg rounded-lg px-2 py-1.5 border-0 shadow-sm outline-none">
+                        <!-- Sẽ được tạo bằng JS -->
+                    </select>
+                    <select id="select-year" aria-label="Chọn năm" class="bg-white text-[#1b5e20] font-black text-base sm:text-lg rounded-lg px-2 py-1.5 border-0 shadow-sm outline-none">
+                        <!-- Sẽ được tạo bằng JS -->
+                    </select>
+                </div>
+
+                <button id="btn-next-top" aria-label="Tháng sau" class="btn-press bg-white/20 hover:bg-white/30 text-white rounded-xl w-11 h-11 flex items-center justify-center shrink-0 border border-white/30">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+            </div>
+
+            <!-- Hàng tiêu đề Thứ -->
+            <div class="calendar-grid bg-gray-100 border-b border-gray-300 text-center py-2">
+                <div class="text-xs sm:text-sm font-black text-gray-800">Thứ 2</div>
+                <div class="text-xs sm:text-sm font-black text-gray-800">Thứ 3</div>
+                <div class="text-xs sm:text-sm font-black text-gray-800">Thứ 4</div>
+                <div class="text-xs sm:text-sm font-black text-gray-800">Thứ 5</div>
+                <div class="text-xs sm:text-sm font-black text-gray-800">Thứ 6</div>
+                <div class="text-xs sm:text-sm font-black text-gray-800">Thứ 7</div>
+                <div class="text-xs sm:text-sm font-black text-red-700">CN</div>
+            </div>
+
+            <!-- Lưới các ô ngày -->
+            <div id="calendar-days" class="calendar-grid divide-x divide-y divide-gray-200 border-b border-gray-200">
+                <!-- Các ô ngày sẽ được render bằng JS -->
+            </div>
+
+            <!-- Chú thích nhỏ dưới lịch -->
+            <div class="bg-gray-50 px-3 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs sm:text-sm font-medium text-gray-700">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#2e7d32] inline-block"></span> Ngày tốt (Hoàng đạo)</span>
+                <span class="inline-flex items-center gap-1"><span>🪷</span> Mùng 1 / Rằm</span>
+                <span class="inline-flex items-center gap-1"><span class="w-3 h-3 bg-[#ffe8cc] border border-amber-600 inline-block rounded-sm"></span> Hôm nay</span>
+            </div>
+        </section>
+
+        <!-- Ghi chú dễ hiểu cho bà -->
+        <p class="text-center text-xs sm:text-sm text-gray-600 pb-2">
+            Bà chạm vào bất kỳ ô ngày nào để xem chi tiết Giờ tốt & Ngày lễ nhé!
+        </p>
+    </main>
+
+    <!-- Thanh nút bấm lớn cố định ở dưới cùng cho Android -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t-2 border-green-200 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] z-40">
+        <div class="max-w-lg mx-auto px-2 py-2.5 grid grid-cols-3 gap-2">
+            <button id="btn-prev-bottom" class="btn-press bg-[#2e7d32] text-white font-bold text-sm sm:text-base py-3 px-2 rounded-xl shadow-sm flex items-center justify-center gap-1">
+                <span>◀</span> <span>Tháng trước</span>
+            </button>
+            <button id="btn-today" class="btn-press bg-amber-400 text-slate-900 font-black text-sm sm:text-base py-3 px-2 rounded-xl shadow-sm border border-amber-500 flex items-center justify-center">
+                Về Hôm Nay
+            </button>
+            <button id="btn-next-bottom" class="btn-press bg-[#2e7d32] text-white font-bold text-sm sm:text-base py-3 px-2 rounded-xl shadow-sm flex items-center justify-center gap-1">
+                <span>Tháng sau</span> <span>▶</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        /* =====================================================================
+         * THUẬT TOÁN TÍNH ÂM LỊCH VIỆT NAM (HỒ NGỌC ĐỨC - MÚI GIỜ UTC+7)
+         * Chạy hoàn toàn offline bằng JavaScript thuần.
+         * ===================================================================== */
+        const PI = Math.PI;
+        const INT = Math.floor;
+
+        function jdFromDate(dd, mm, yy) {
+            let a = INT((14 - mm) / 12);
+            let y = yy + 4800 - a;
+            let m = mm + 12 * a - 3;
+            let jd = dd + INT((153 * m + 2) / 5) + 365 * y + INT(y / 4) - INT(y / 100) + INT(y / 400) - 32045;
+            if (jd < 2299161) {
+                jd = dd + INT((153 * m + 2) / 5) + 365 * y + INT(y / 4) - 32083;
+            }
+            return jd;
+        }
+
+        function getNewMoonDay(k, timeZone) {
+            let T = k / 1236.85;
+            let T2 = T * T;
+            let T3 = T2 * T;
+            let dr = PI / 180;
+            let Jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3;
+            Jd1 = Jd1 + 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr);
+            let M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3;
+            let Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3;
+            let F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
+            let C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M);
+            C1 = C1 - 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr);
+            C1 = C1 - 0.0004 * Math.sin(dr * 3 * Mpr);
+            C1 = C1 + 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr));
+            C1 = C1 - 0.0074 * Math.sin(dr * (M - Mpr)) + 0.0004 * Math.sin(dr * (2 * F + M));
+            C1 = C1 - 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr));
+            C1 = C1 + 0.0010 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M));
+            let deltat;
+            if (T < -11) {
+                deltat = 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3;
+            } else {
+                deltat = -0.000278 + 0.000265 * T + 0.000262 * T2;
+            }
+            let JdNew = Jd1 + C1 - deltat;
+            return INT(JdNew + 0.5 + timeZone / 24);
+        }
+
+        function getSunLongitude(jdn, timeZone) {
+            let T = (jdn - 2451545.5 - timeZone / 24) / 36525;
+            let T2 = T * T;
+            let dr = PI / 180;
+            let M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+            let L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+            let DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M);
+            DL = DL + (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.000290 * Math.sin(dr * 3 * M);
+            let L = L0 + DL;
+            L = L * dr;
+            L = L - PI * 2 * INT(L / (PI * 2));
+            return INT(L / PI * 6);
+        }
+
+        function getLunarMonth11(yy, timeZone) {
+            let off = jdFromDate(31, 12, yy) - 2415021;
+            let k = INT(off / 29.530588853);
+            let nm = getNewMoonDay(k, timeZone);
+            let sunLong = getSunLongitude(nm, timeZone);
+            if (sunLong >= 9) {
+                nm = getNewMoonDay(k - 1, timeZone);
+            }
+            return nm;
+        }
+
+        function getLeapMonthOffset(a11, timeZone) {
+            let k = INT((a11 - 2415021.076998695) / 29.530588853 + 0.5);
+            let last = 0;
+            let i = 1;
+            let arc = getSunLongitude(getNewMoonDay(k + i, timeZone), timeZone);
+            do {
+                last = arc;
+                i++;
+                arc = getSunLongitude(getNewMoonDay(k + i, timeZone), timeZone);
+            } while (arc !== last && i < 14);
+            return i - 1;
+        }
+
+        function convertSolar2Lunar(dd, mm, yy, timeZone = 7) {
+            let dayNumber = jdFromDate(dd, mm, yy);
+            let k = INT((dayNumber - 2415021.076998695) / 29.530588853);
+            let monthStart = getNewMoonDay(k + 1, timeZone);
+            if (monthStart > dayNumber) {
+                monthStart = getNewMoonDay(k, timeZone);
+            }
+            let a11 = getLunarMonth11(yy, timeZone);
+            let b11 = a11;
+            let lunarYear;
+            if (a11 >= monthStart) {
+                lunarYear = yy;
+                a11 = getLunarMonth11(yy - 1, timeZone);
+            } else {
+                lunarYear = yy + 1;
+                b11 = getLunarMonth11(yy + 1, timeZone);
+            }
+            let lunarDay = dayNumber - monthStart + 1;
+            let diff = INT((monthStart - a11) / 29);
+            let lunarLeap = 0;
+            let lunarMonth = diff + 11;
+            if (b11 - a11 > 365) {
+                let leapMonthDiff = getLeapMonthOffset(a11, timeZone);
+                if (diff >= leapMonthDiff) {
+                    lunarMonth = diff + 10;
+                    if (diff === leapMonthDiff) {
+                        lunarLeap = 1;
+                    }
+                }
+            }
+            if (lunarMonth > 12) lunarMonth = lunarMonth - 12;
+            if (lunarMonth >= 11 && diff < 4) lunarYear -= 1;
+
+            return { day: lunarDay, month: lunarMonth, year: lunarYear, leap: lunarLeap, jd: dayNumber };
+        }
+
+        /* =====================================================================
+         * CAN CHI, NGÀY HOÀNG ĐẠO & GIỜ HOÀNG ĐẠO
+         * ===================================================================== */
+        const CAN = ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý"];
+        const CHI = ["Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"];
+        const GIO_TIME = [
+            "Tý (23h-1h)", "Sửu (1h-3h)", "Dần (3h-5h)", "Mão (5h-7h)",
+            "Thìn (7h-9h)", "Tỵ (9h-11h)", "Ngọ (11h-13h)", "Mùi (13h-15h)",
+            "Thân (15h-17h)", "Dậu (17h-19h)", "Tuất (19h-21h)", "Hợi (21h-23h)"
+        ];
+        const WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+
+        function getCanChi(lunar) {
+            let canYear = CAN[(lunar.year + 6) % 10];
+            let chiYear = CHI[(lunar.year + 8) % 12];
+            let canMonth = CAN[(lunar.year * 12 + lunar.month + 3) % 10];
+            let chiMonth = CHI[(lunar.month + 1) % 12];
+            let canDay = CAN[(lunar.jd + 9) % 10];
+            let chiDayIdx = (lunar.jd + 1) % 12;
+            let chiDay = CHI[chiDayIdx];
+            return {
+                year: `${canYear} ${chiYear}`,
+                month: `${canMonth} ${chiMonth}`,
+                day: `${canDay} ${chiDay}`,
+                chiDayIdx
+            };
+        }
+
+        // Các chi ngày Hoàng đạo theo tháng âm lịch
+        const HOANG_DAO_DAYS = {
+            1: [0, 1, 4, 5, 7, 10], // Tháng 1, 7
+            2: [2, 3, 6, 7, 9, 0],  // Tháng 2, 8
+            3: [4, 5, 8, 9, 11, 2], // Tháng 3, 9
+            4: [6, 7, 10, 11, 1, 4],// Tháng 4, 10
+            5: [8, 9, 0, 1, 3, 6],  // Tháng 5, 11
+            6: [10, 11, 2, 3, 5, 8] // Tháng 6, 12
+        };
+
+        function isHoangDaoDay(lunarMonth, chiDayIdx) {
+            let key = ((lunarMonth - 1) % 6) + 1;
+            return HOANG_DAO_DAYS[key].includes(chiDayIdx);
+        }
+
+        // Giờ Hoàng đạo theo chi ngày
+        const GIO_HOANG_DAO = {
+            0: [0, 1, 3, 6, 8, 9],  // Tý, Ngọ
+            1: [2, 3, 5, 8, 10, 11],// Sửu, Mùi
+            2: [0, 1, 4, 5, 7, 10], // Dần, Thân
+            3: [0, 2, 3, 6, 7, 9],  // Mão, Dậu
+            4: [2, 4, 5, 8, 9, 11], // Thìn, Tuất
+            5: [1, 4, 6, 7, 10, 11] // Tỵ, Hợi
+        };
+
+        function getGoodHours(chiDayIdx) {
+            let key = chiDayIdx % 6;
+            return GIO_HOANG_DAO[key].map(i => GIO_TIME[i]).join(", ");
+        }
+
+        /* =====================================================================
+         * DANH SÁCH NGÀY LỄ & NGÀY ĐẶC BIỆT VIỆT NAM (DƯƠNG & ÂM LỊCH)
+         * ===================================================================== */
+        const SOLAR_HOLIDAYS = {
+            "1/1": { short: "Tết DL", full: "Tết Dương lịch (1/1)" },
+            "14/2": { short: "Valentine", full: "Lễ Tình nhân (14/2)" },
+            "27/2": { short: "Thầy thuốc", full: "Ngày Thầy thuốc Việt Nam (27/2)" },
+            "8/3": { short: "Q.Tế PN", full: "Ngày Quốc tế Phụ nữ (8/3)" },
+            "26/3": { short: "Thành lập Đoàn", full: "Ngày Thành lập Đoàn TNCS HCM (26/3)" },
+            "30/4": { short: "Giải phóng", full: "Ngày Giải phóng miền Nam (30/4)" },
+            "1/5": { short: "QT Lao động", full: "Ngày Quốc tế Lao động (1/5)" },
+            "19/5": { short: "SN Bác Hồ", full: "Ngày sinh Chủ tịch Hồ Chí Minh (19/5)" },
+            "1/6": { short: "QT Thiếu nhi", full: "Ngày Quốc tế Thiếu nhi (1/6)" },
+            "28/6": { short: "Gia đình VN", full: "Ngày Gia đình Việt Nam (28/6)" },
+            "27/7": { short: "Thương binh", full: "Ngày Thương binh - Liệt sĩ (27/7)" },
+            "2/9": { short: "Quốc khánh", full: "Ngày Quốc khánh (2/9)" },
+            "1/10": { short: "Người cao tuổi", full: "Ngày Quốc tế Người cao tuổi (1/10)" },
+            "20/10": { short: "Phụ nữ VN", full: "Ngày Phụ nữ Việt Nam (20/10)" },
+            "20/11": { short: "Nhà giáo VN", full: "Ngày Nhà giáo Việt Nam (20/11)" },
+            "22/12": { short: "QĐND VN", full: "Ngày Thành lập QĐND Việt Nam (22/12)" },
+            "25/12": { short: "Giáng sinh", full: "Lễ Giáng sinh (25/12)" }
+        };
+
+        const LUNAR_HOLIDAYS = {
+            "1/1": { short: "Mùng 1 Tết", full: "Tết Nguyên Đán (Mùng 1)" },
+            "2/1": { short: "Mùng 2 Tết", full: "Tết Nguyên Đán (Mùng 2)" },
+            "3/1": { short: "Mùng 3 Tết", full: "Tết Nguyên Đán (Mùng 3)" },
+            "15/1": { short: "Rằm T.Giêng", full: "Tết Nguyên Tiêu (Rằm tháng Giêng)" },
+            "3/3": { short: "Hàn Thực", full: "Tết Hàn Thực (3/3 ÂL)" },
+            "10/3": { short: "Giỗ Tổ HV", full: "Giỗ Tổ Hùng Vương (10/3 ÂL)" },
+            "15/4": { short: "Phật Đản", full: "Lễ Phật Đản (15/4 ÂL)" },
+            "5/5": { short: "Đoan Ngọ", full: "Tết Đoan Ngọ (5/5 ÂL)" },
+            "7/7": { short: "Thất Tịch", full: "Lễ Thất Tịch (7/7 ÂL)" },
+            "15/7": { short: "Vu Lan", full: "Lễ Vu Lan báo hiếu (15/7 ÂL)" },
+            "15/8": { short: "Trung Thu", full: "Tết Trung Thu (15/8 ÂL)" },
+            "9/9": { short: "Trùng Cửu", full: "Tết Trùng Cửu (9/9 ÂL)" },
+            "10/10": { short: "Cơm mới", full: "Tết Cơm mới (10/10 ÂL)" },
+            "15/10": { short: "Rằm T.10", full: "Tết Hạ Nguyên (Rằm tháng 10)" },
+            "23/12": { short: "Ông Táo", full: "Tiễn Ông Công Ông Táo (23/12 ÂL)" },
+            "30/12": { short: "Giao thừa", full: "Đêm Giao thừa (30 Tết)" }
+        };
+
+        function getDayHolidays(sDay, sMonth, lDay, lMonth, lLeap) {
+            let list = [];
+            let sKey = `${sDay}/${sMonth}`;
+            let lKey = `${lDay}/${lMonth}`;
+            if (SOLAR_HOLIDAYS[sKey]) list.push(SOLAR_HOLIDAYS[sKey]);
+            if (!lLeap && LUNAR_HOLIDAYS[lKey]) list.push(LUNAR_HOLIDAYS[lKey]);
+            return list;
+        }
+
+        /* =====================================================================
+         * QUẢN LÝ TRẠNG THÁI & RENDER GIAO DIỆN
+         * ===================================================================== */
+        const now = new Date();
+        // Mặc định ngày hôm nay theo thiết bị (20/12/2026)
+        const TODAY = { d: now.getDate(), m: now.getMonth() + 1, y: now.getFullYear() };
+
+        let viewMonth = TODAY.m;
+        let viewYear = TODAY.y;
+        let selectedDate = { ...TODAY };
+
+        const selectMonthEl = document.getElementById("select-month");
+        const selectYearEl = document.getElementById("select-year");
+        const calendarDaysEl = document.getElementById("calendar-days");
+
+        // Khởi tạo dropdown chọn tháng/năm
+        function initSelects() {
+            selectMonthEl.innerHTML = "";
+            for (let m = 1; m <= 12; m++) {
+                const opt = document.createElement("option");
+                opt.value = m;
+                opt.textContent = `Tháng ${m}`;
+                selectMonthEl.appendChild(opt);
+            }
+            selectYearEl.innerHTML = "";
+            for (let y = 1950; y <= 2050; y++) {
+                const opt = document.createElement("option");
+                opt.value = y;
+                opt.textContent = `${y}`;
+                selectYearEl.appendChild(opt);
+            }
+        }
+
+        // Cập nhật thẻ chi tiết ngày đang chọn ở trên cùng
+        function updateDetailCard(d, m, y) {
+            const dateObj = new Date(y, m - 1, d);
+            const weekday = WEEKDAYS[dateObj.getDay()];
+            const lunar = convertSolar2Lunar(d, m, y, 7);
+            const cc = getCanChi(lunar);
+            const isGood = isHoangDaoDay(lunar.month, cc.chiDayIdx);
+            const holidays = getDayHolidays(d, m, lunar.day, lunar.month, lunar.leap);
+
+            // Banner ngày lễ
+            const banner = document.getElementById("detail-holiday-banner");
+            const bannerText = document.getElementById("detail-holiday-text");
+            if (holidays.length > 0) {
+                bannerText.textContent = holidays.map(h => h.full).join(" • ");
+                banner.classList.remove("hidden");
+            } else if (lunar.day === 1) {
+                bannerText.textContent = `Ngày Mùng 1 tháng ${lunar.month} Âm lịch (Ngày Cúng)`;
+                banner.classList.remove("hidden");
+            } else if (lunar.day === 15) {
+                bannerText.textContent = `Ngày Rằm tháng ${lunar.month} Âm lịch (Ngày Cúng)`;
+                banner.classList.remove("hidden");
+            } else {
+                banner.classList.add("hidden");
+            }
+
+            // Cột Dương lịch
+            document.getElementById("detail-solar-day").textContent = d;
+            document.getElementById("detail-solar-month-year").textContent = `Tháng ${m} năm ${y}`;
+            const wdEl = document.getElementById("detail-weekday");
+            wdEl.textContent = `(${weekday})`;
+            wdEl.className = dateObj.getDay() === 0
+                ? "text-sm sm:text-base font-bold text-red-700 mt-0.5"
+                : "text-sm sm:text-base font-semibold text-gray-700 mt-0.5";
+
+            // Cột Âm lịch
+            const lDayEl = document.getElementById("detail-lunar-day");
+            lDayEl.textContent = lunar.day;
+            const isSpecialLunar = lunar.day === 1 || lunar.day === 15 || holidays.length > 0;
+            lDayEl.className = isSpecialLunar
+                ? "text-5xl sm:text-6xl font-black text-red-700 leading-none my-1"
+                : "text-5xl sm:text-6xl font-black text-slate-900 leading-none my-1";
+
+            const leapText = lunar.leap ? " (nhuận)" : "";
+            document.getElementById("detail-lunar-month-year").textContent = `Tháng ${lunar.month}${leapText} năm ${cc.year}`;
+            document.getElementById("detail-can-chi-day").textContent = `Ngày ${cc.day} - Tháng ${cc.month}`;
+
+            // Đánh giá ngày tốt / xấu & Giờ Hoàng đạo
+            const dayTypeEl = document.getElementById("detail-day-type");
+            if (isGood) {
+                dayTypeEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-[#2e7d32] inline-block"></span> Ngày Hoàng đạo (Tốt)`;
+                dayTypeEl.className = "inline-flex items-center gap-1 font-bold text-[#2e7d32]";
+            } else {
+                dayTypeEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-gray-500 inline-block"></span> Ngày Hắc đạo (Bình thường)`;
+                dayTypeEl.className = "inline-flex items-center gap-1 font-bold text-gray-600";
+            }
+            document.getElementById("detail-good-hours").textContent = getGoodHours(cc.chiDayIdx);
+        }
+
+        // Render lưới lịch tháng
+        function renderCalendar(month, year) {
+            selectMonthEl.value = month;
+            selectYearEl.value = year;
+            calendarDaysEl.innerHTML = "";
+
+            const firstDay = new Date(year, month - 1, 1);
+            // Chuyển đổi: Thứ 2 = 0, ..., Chủ Nhật = 6
+            let startOffset = firstDay.getDay() - 1;
+            if (startOffset < 0) startOffset = 6;
+
+            const daysInMonth = new Date(year, month, 0).getDate();
+            const prevMonthDays = new Date(year, month - 1, 0).getDate();
+
+            const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+            for (let i = 0; i < totalCells; i++) {
+                let d, m, y, isCurrentMonth = true;
+                if (i < startOffset) {
+                    d = prevMonthDays - startOffset + i + 1;
+                    m = month === 1 ? 12 : month - 1;
+                    y = month === 1 ? year - 1 : year;
+                    isCurrentMonth = false;
+                } else if (i >= startOffset + daysInMonth) {
+                    d = i - (startOffset + daysInMonth) + 1;
+                    m = month === 12 ? 1 : month + 1;
+                    y = month === 12 ? year + 1 : year;
+                    isCurrentMonth = false;
+                } else {
+                    d = i - startOffset + 1;
+                    m = month;
+                    y = year;
+                }
+
+                const lunar = convertSolar2Lunar(d, m, y, 7);
+                const cc = getCanChi(lunar);
+                const isGood = isHoangDaoDay(lunar.month, cc.chiDayIdx);
+                const isSunday = (i % 7) === 6;
+                const isToday = (d === TODAY.d && m === TODAY.m && y === TODAY.y);
+                const isSelected = (d === selectedDate.d && m === selectedDate.m && y === selectedDate.y);
+                const holidays = getDayHolidays(d, m, lunar.day, lunar.month, lunar.leap);
+
+                const cell = document.createElement("button");
+                cell.type = "button";
+                let classes = "relative flex flex-col items-center justify-between p-1 min-h-[76px] sm:min-h-[86px] text-center transition-colors focus:outline-none ";
+
+                if (!isCurrentMonth) {
+                    classes += "bg-gray-50/70 opacity-45 ";
+                } else if (lunar.day === 1 || lunar.day === 15) {
+                    classes += "bg-mung1-ram ";
+                } else {
+                    classes += "bg-white hover:bg-green-50/50 ";
+                }
+
+                if (isToday) classes += "bg-today ";
+                if (isSelected && isCurrentMonth) classes += "day-selected ";
+
+                cell.className = classes;
+
+                // Hàng trên: Dương lịch (nhỏ, trái) + Chấm Hoàng đạo / Nhãn hôm nay (phải)
+                const sLabel = d === 1 ? `1/${m}` : d;
+                const topRow = `
+                    <div class="w-full flex items-center justify-between leading-none">
+                        <span class="text-[11px] sm:text-xs font-bold ${isSunday ? 'text-red-600' : 'text-gray-500'}">${sLabel}</span>
+                        ${isToday
+                            ? `<span class="text-[9px] font-black bg-amber-600 text-white px-1 py-0.5 rounded leading-none">NAY</span>`
+                            : (isGood && isCurrentMonth ? `<span class="w-2 h-2 rounded-full bg-[#2e7d32] inline-block" title="Ngày tốt"></span>` : '')
+                        }
+                    </div>
+                `;
+
+                // Số Âm lịch ở giữa (RẤT TO, IN ĐẬM)
+                const isRedLunar = isSunday || lunar.day === 1 || lunar.day === 15 || holidays.length > 0;
+                const lunarTextColor = isRedLunar ? "text-red-700" : "text-slate-900";
+                const centerRow = `
+                    <div class="text-2xl sm:text-3xl font-black leading-none my-0.5 ${lunarTextColor}">
+                        ${lunar.day}
+                    </div>
+                `;
+
+                // Nhãn dưới cùng: Ngày lễ / Mùng 1 / Rằm
+                let bottomLabel = "";
+                if (holidays.length > 0) {
+                    bottomLabel = `<div class="text-[9px] sm:text-[10px] font-bold text-red-700 leading-tight line-clamp-2 w-full">${holidays[0].short}</div>`;
+                } else if (lunar.day === 1) {
+                    bottomLabel = `<div class="text-[9px] sm:text-[10px] font-bold text-red-700 leading-tight w-full">🪷 M1/${lunar.month}</div>`;
+                } else if (lunar.day === 15) {
+                    bottomLabel = `<div class="text-[9px] sm:text-[10px] font-bold text-red-700 leading-tight w-full">🪷 Rằm</div>`;
+                } else {
+                    bottomLabel = `<div class="h-3"></div>`;
+                }
+
+                cell.innerHTML = topRow + centerRow + bottomLabel;
+
+                cell.addEventListener("click", () => {
+                    selectedDate = { d, m, y };
+                    if (!isCurrentMonth) {
+                        viewMonth = m;
+                        viewYear = y;
+                    }
+                    updateDetailCard(d, m, y);
+                    renderCalendar(viewMonth, viewYear);
+                });
+
+                calendarDaysEl.appendChild(cell);
+            }
+        }
+
+        // Hàm chuyển tháng
+        function changeMonth(delta) {
+            viewMonth += delta;
+            if (viewMonth < 1) {
+                viewMonth = 12;
+                viewYear -= 1;
+            } else if (viewMonth > 12) {
+                viewMonth = 1;
+                viewYear += 1;
+            }
+            if (viewYear < 1950) viewYear = 1950;
+            if (viewYear > 2050) viewYear = 2050;
+            renderCalendar(viewMonth, viewYear);
+        }
+
+        function goToToday() {
+            viewMonth = TODAY.m;
+            viewYear = TODAY.y;
+            selectedDate = { ...TODAY };
+            updateDetailCard(TODAY.d, TODAY.m, TODAY.y);
+            renderCalendar(viewMonth, viewYear);
+        }
+
+        // Gắn sự kiện nút bấm
+        document.getElementById("btn-prev-top").addEventListener("click", () => changeMonth(-1));
+        document.getElementById("btn-next-top").addEventListener("click", () => changeMonth(1));
+        document.getElementById("btn-prev-bottom").addEventListener("click", () => changeMonth(-1));
+        document.getElementById("btn-next-bottom").addEventListener("click", () => changeMonth(1));
+        document.getElementById("btn-today").addEventListener("click", goToToday);
+
+        selectMonthEl.addEventListener("change", (e) => {
+            viewMonth = parseInt(e.target.value, 10);
+            renderCalendar(viewMonth, viewYear);
+        });
+        selectYearEl.addEventListener("change", (e) => {
+            viewYear = parseInt(e.target.value, 10);
+            renderCalendar(viewMonth, viewYear);
+        });
+
+        // Khởi chạy trang
+        initSelects();
+        updateDetailCard(selectedDate.d, selectedDate.m, selectedDate.y);
+        renderCalendar(viewMonth, viewYear);
+    </script>
+</body>
+</html>
