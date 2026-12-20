@@ -6,16 +6,18 @@
   <title>Lịch Âm Dương</title>
   <style>
     :root {
-      --bg: #ffffff;
-      --ink: #111111;          /* Chữ đen đậm, tương phản cao */
+      --bg: #f4f8f4;           /* Xanh lá cực nhạt dịu mắt */
+      --ink: #111827;          /* Chữ đen đậm, tương phản cao */
       --muted: #374151;        /* Dương lịch nhỏ nhưng vẫn rõ */
+      --green: #2e7d32;        /* Xanh lá chủ đạo giống mẫu */
+      --green-soft: #e8f5e9;   /* Nền xanh nhạt cho ô thứ / nút phụ */
       --today: #c81e1e;        /* Chỉ dùng màu đỏ cho ngày hôm nay */
       --today-bg: #fee2e2;
       --special: #9a3412;      /* Màu cam nâu đậm cho Mùng 1, Rằm, lễ */
-      --special-bg: #fef3c7;
-      --border: #9ca3af;
-      --header-bg: #f3f4f6;
-      --out-bg: #f9fafb;
+      --special-bg: #fef3c7;   /* Nền vàng nhạt tách biệt ô đặc biệt */
+      --border: #81a684;       /* Viền xanh xám rõ nét */
+      --out-bg: #edf2ed;
+      --detail-bg: #ffffff;
     }
 
     * {
@@ -52,7 +54,7 @@
       text-align: center;
       font-size: 24px;
       font-weight: 900;
-      color: var(--ink);
+      color: var(--green);
     }
 
     .month-sub {
@@ -69,15 +71,15 @@
       padding: 0 14px;
       font-size: 22px;
       font-weight: 900;
-      border: 2px solid var(--ink);
+      border: 2px solid var(--green);
       border-radius: 10px;
-      background: #f3f4f6;
-      color: var(--ink);
+      background: var(--green-soft);
+      color: var(--green);
       cursor: pointer;
     }
 
     .nav-btn:active {
-      background: #d1d5db;
+      background: #c8e6c9;
     }
 
     /* Chú thích màu ngắn gọn */
@@ -128,8 +130,8 @@
       text-align: center;
       font-size: 15px;
       font-weight: 900;
-      background: var(--header-bg);
-      color: var(--ink);
+      background: var(--green-soft);
+      color: var(--green);
       border-right: 2px solid var(--border);
       border-bottom: 2px solid var(--border);
     }
@@ -217,19 +219,23 @@
       font-size: 20px;
       font-weight: 900;
       color: #ffffff;
-      background: var(--today);
+      background: var(--green);
       border: none;
       border-radius: 12px;
       cursor: pointer;
+    }
+
+    .today-btn:active {
+      background: #1b5e20;
     }
 
     /* Khung chi tiết khi bà chạm vào 1 ngày */
     .detail-box {
       margin-top: 12px;
       padding: 12px 14px;
-      border: 2px solid var(--ink);
+      border: 2px solid var(--border);
       border-radius: 12px;
-      background: #f9fafb;
+      background: var(--detail-bg);
       font-size: 18px;
       line-height: 1.45;
     }
@@ -485,7 +491,6 @@
       document.getElementById("monthLabel").textContent = `THÁNG ${viewMonth} / ${viewYear}`;
       document.getElementById("lunarYearLabel").textContent = `Năm ${getCanChiYear(midLunar.year)}`;
 
-      // Dòng thứ
       DOW.forEach(label => {
         const div = document.createElement("div");
         div.className = "dow";
